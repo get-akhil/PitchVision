@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PitchVision · Match replay</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 36 32" width="36" aria-hidden="true"><path fill="currentColor" d="M1 27 12 5h10L11 27zm14 0L26 5h9L24 27z"/></svg>
+  <strong>Pitch<span>Vision</span></strong>
+  <small>Tracking analytics</small>
+  <div id="source"></div>
+</header>
+<main>
+  <article>
+    <div class="heading"><h1>Match replay</h1>
+      <div class="legend"><i class="home"></i><span id="home"></span><i class="away"></i><span id="away"></span><i></i>Ball</div>
+    </div>
+    <div id="field"><canvas aria-label="Football pitch with tracked players and ball"></canvas><p role="alert">Loading tracking data…</p></div>
+    <fieldset disabled>
+      <input type="range" min="0" step="any" value="0" aria-label="Replay time">
+      <div class="controls">
+        <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z"/></svg></button>
+        <button id="restart" aria-label="Restart" title="Restart"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg></button>
+        <output></output>
+        <div class="speed"><button>0.5×</button><button aria-pressed="true">1×</button><button>2×</button></div>
+      </div>
+    </fieldset>
+  </article>
+  <aside>
+    <h2><svg viewBox="0 0 20 20"><path stroke="currentColor" stroke-width="3" d="M3 17V9m7 8V2m7 15V6"/></svg>Match statistics</h2>
+    <section>
+      <h3>Ball possession</h3>
+      <div class="shares"><div class="home"><b id="hp"></b><span id="hn"></span></div><div class="away"><b id="ap"></b><span id="an"></span></div></div>
+      <div class="bar"></div>
+    </section>
+    <section>
+      <h3>Current frame</h3>
+      <div class="row">Frame <strong id="frame"></strong></div>
+      <div class="row"><i class="home"></i>Home players<strong id="hc"></strong></div>
+      <div class="row"><i class="away"></i>Away players<strong id="ac"></strong></div>
+      <div class="row">Ball tracking<strong id="ball"></strong></div>
+    </section>
+    <section>
+      <h3>Clip details</h3>
+      <div class="row">Frame rate<strong id="fps"></strong></div>
+      <div class="row">Pitch size<strong id="size"></strong></div>
+      <div class="row">Home attacks<strong id="direction"></strong></div>
+    </section>
+  </aside>
+</main>
+</body>
+</html>
