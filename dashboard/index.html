@@ -5,43 +5,65 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PitchVision · Match replay</title>
 <link rel="stylesheet" href="style.css">
+<script defer src="analysis.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
 <header>
-  <svg viewBox="0 0 36 32" width="36" aria-hidden="true"><path fill="currentColor" d="M1 27 12 5h10L11 27zm14 0L26 5h9L24 27z"/></svg>
-  <strong>Pitch<span>Vision</span></strong>
-  <small>Tracking analytics</small>
-  <div id="source"></div>
+  <strong>PitchVision</strong>
+  <h1>Match replay</h1>
+  <div id="source">
+    Built on <a href="https://github.com/Sujar-Henry/pitch-replay">pitch-replay</a>
+    <span id="credit">Tracking data by <a href="https://github.com/metrica-sports/sample-data">Metrica Sports</a></span>
+  </div>
 </header>
 <main>
   <article>
-    <div class="heading"><h1>Match replay</h1>
+    <div class="toolbar">
+    <div class="analysis" role="group" aria-label="Replay analysis">
+      <button id="trails" aria-pressed="false" title="Show the last 3 seconds of movement, or 5 seconds for a focused player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16h4a3 3 0 0 0 0-6H5a3 3 0 0 1 0-6h8m3 12h-5m5 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg>Movement trails</button>
+      <button id="control" aria-pressed="false" title="Colour each area by the nearest player’s team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg>Pitch control</button>
+      <button id="heat" aria-pressed="false" aria-controls="heatOptions" title="Show where a team or player spent time across the full clip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10M12 11v2"/></svg>Heatmaps</button>
+      <button id="labels" aria-pressed="true" title="Show or hide player numbers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 6 20M18 4l-3 16M4 9h17M3 15h17"/></svg>Player labels</button>
+    </div>
+    <div id="heatOptions" hidden>
+      <select id="subject" aria-label="Heatmap team or player"></select>
+      <span id="heatPeriod"></span>
+      <span class="density">Low <span></span> High</span>
+    </div>
       <div class="legend"><i class="home"></i><span id="home"></span><i class="away"></i><span id="away"></span><i></i>Ball</div>
     </div>
     <div id="field"><canvas aria-label="Football pitch with tracked players and ball"></canvas><p role="alert">Loading tracking data…</p></div>
     <fieldset disabled>
-      <input type="range" min="0" step="any" value="0" aria-label="Replay time">
       <div class="controls">
-        <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z"/></svg></button>
+        <button id="play" title="Play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z"/></svg></button>
         <button id="restart" aria-label="Restart" title="Restart"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg></button>
         <output></output>
-        <div class="speed"><button>0.5×</button><button aria-pressed="true">1×</button><button>2×</button></div>
+        <input type="range" min="0" step="any" value="0" aria-label="Replay time">
+        <div class="speed"><button title="Half speed" aria-pressed="false">0.5×</button><button title="Normal speed" aria-pressed="true">1×</button><button title="Double speed" aria-pressed="false">2×</button></div>
       </div>
     </fieldset>
   </article>
-  <aside>
-    <h2><svg viewBox="0 0 20 20"><path stroke="currentColor" stroke-width="3" d="M3 17V9m7 8V2m7 15V6"/></svg>Match statistics</h2>
-    <section>
-      <h3>Ball possession</h3>
-      <div class="shares"><div class="home"><b id="hp"></b><span id="hn"></span></div><div class="away"><b id="ap"></b><span id="an"></span></div></div>
-      <div class="bar"></div>
+  <aside id="match">
+    <h2>Match statistics</h2>
+    <section class="comparisons">
+      <div class="teams"><i class="home"></i><strong id="hn"></strong><strong id="an"></strong><i class="away"></i></div>
+      <div class="comparison">
+        <div class="values"><strong id="hp"></strong>Ball possession<strong id="ap"></strong></div>
+        <div class="bar" id="possessionBar"></div>
+      </div>
+      <div class="comparison" id="space" hidden>
+        <div class="values"><strong id="hs"></strong>Nearest-player space control<strong id="as"></strong></div>
+        <div class="bar" id="controlBar"></div>
+      </div>
+      <div class="comparison">
+        <div class="values"><strong id="hc"></strong>Tracked players<strong id="ac"></strong></div>
+        <div class="bar" id="playersBar"></div>
+      </div>
     </section>
     <section>
-      <h3>Current frame</h3>
+      <h3>Live tracking</h3>
       <div class="row">Frame <strong id="frame"></strong></div>
-      <div class="row"><i class="home"></i>Home players<strong id="hc"></strong></div>
-      <div class="row"><i class="away"></i>Away players<strong id="ac"></strong></div>
       <div class="row">Ball tracking<strong id="ball"></strong></div>
     </section>
     <section>
@@ -49,6 +71,31 @@
       <div class="row">Frame rate<strong id="fps"></strong></div>
       <div class="row">Pitch size<strong id="size"></strong></div>
       <div class="row">Home attacks<strong id="direction"></strong></div>
+    </section>
+  </aside>
+  <aside id="player" hidden>
+    <h2>Player analysis <button id="exit" title="Return to match statistics (Esc)">Exit focus</button></h2>
+    <section>
+      <h3 id="team"></h3>
+      <b id="identity"></b>
+      <div class="row">Current speed<strong id="current"></strong></div>
+    </section>
+    <section>
+      <h3 title="Only consecutive observations at or below 12 m/s are included">Full clip · observed intervals</h3>
+      <div class="row">Maximum speed<strong id="maximum"></strong></div>
+      <div class="row">Average speed<strong id="average"></strong></div>
+      <div class="row">Distance covered<strong id="distance"></strong></div>
+    </section>
+    <section>
+      <h3>Speed over time · m/s</h3>
+      <div class="plot">
+      <div class="axis"><span id="ceiling"></span><span>0</span></div>
+      <svg id="chart" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Player speed over the entire clip">
+        <path id="curve" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+        <path id="marker" d="M0 0V100" stroke="white" stroke-width="2"/>
+      </svg>
+      <div class="shares"><span>00:00</span><span id="midTime"></span><span id="endTime"></span></div>
+      </div>
     </section>
   </aside>
 </main>

@@ -1,237 +1,109 @@
-# pitch-replay
+# PitchVision
 
-An interactive football replay from tracking data: moving dots on an
-anti-aliased pitch, possession and pass counts, trails, heatmaps, team shape,
-and speed and distance per track. The same renderer feeds the window and
-1080p MP4 export. No GPU, trained model or footage is needed to see a replay.
-For any questions email me at: henrysujar@gmail.com
+PitchVision turns football tracking coordinates into an interactive match replay. Scrub through a passage of play, compare the space nearest each team and click a player to inspect their movement and speed.
 
-![Replay of the offline demo with space control, defensive lines and speed labels](docs/images/demo.png)
+The walkthrough uses the first **60 seconds of Metrica Sports Sample Game 1** on a 105 × 68 m pitch. The browser draws the replay from 1,500 tracking frames at 25 samples per second. No video, GPU or model weights are required.
 
-## Five-minute quick start
+## Preview
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then:
-
-```sh
-git clone https://github.com/Sujar-Henry/pitch-replay.git
-cd pitch-replay
-uv venv --python 3.12
-uv pip install -e ".[dev]"
-uv run --no-editable pitch-replay demo
-```
-
-The demo fetches ten seconds of open Metrica tracking data; if unavailable,
-it uses a deterministic synthetic clip. Use `demo --offline` to skip the
-network entirely. The clip is saved to `build/demo`. Python 3.11+ is supported;
-3.12 is the tested development environment. Downloads and converted clips are
-cached in `~/.cache/pitch-replay` by default. Set `PITCH_REPLAY_CACHE` to an
-absolute directory to override it. The cache works from any working directory;
-no third-party data or footage is bundled. The offline demo scripts transfers
-between three players on each team so possession and pass counts change.
-
-SkillCorner's open feed includes extrapolated positions. kloppy 3.19 drops
-its detection flags, so `import_open_data` restores those flags from the
-file kloppy already cached before converting the clip, without a second
-download. When kloppy supplies the flags, restoration is skipped. Direct `clip_from_kloppy` calls
-with SkillCorner datasets must preserve player `other_data["is_detected"]`
-and frame `other_data["ball_is_detected"]`; datasets without that visibility
-provenance are rejected rather than treated as measured.
-
-## Commands
-
-```sh
-uv run --no-editable pitch-replay demo --offline --no-view -o build/demo
-uv run --no-editable pitch-replay import metrica --match-id 1 --start 0 --end 60 -o build/open
-uv run --no-editable pitch-replay import skillcorner --match-id 1925299 --start 0 --end 60 -o build/open
-uv run --no-editable pitch-replay view build/demo --control --lines --labels speed
-uv run --no-editable pitch-replay stats build/demo
-uv run --no-editable pitch-replay render build/demo -o build/demo.mp4 --trails --shape --control --lines --labels speed
-uv run --no-editable pitch-replay render build/demo -o build/pitch.mp4 --size 1280x720 --start 1 --end 5 --heatmap home --no-hud --no-labels
-```
-
-Video export uses the stock `imageio-ffmpeg` wheel and its bundled executable;
-no encoder build is needed. `imageio_ffmpeg.get_ffmpeg_exe()` resolves it and
-honours `IMAGEIO_FFMPEG_EXE` if you supply a different FFmpeg with `libx264`.
-The exporter does not change the environment or gate executables by licence.
-Encoding uses H.264 (`libx264`), CRF 16, preset medium, `yuv420p`, and the clip's
-frame rate. Dimensions must be positive and even. Import and export windows
-are start-inclusive and end-exclusive, with nonnegative finite seconds and
-an end no earlier than the start; bounds beyond the clip clamp to its end.
-Failed exports leave no partial video and preserve any existing destination.
-
-The licence rule is **no imported Python dependency under GPL/AGPL**. The
-BSD-licensed imageio-ffmpeg Python wrapper runs the wheel's GPL FFmpeg build
-as a separate program. Redistributors must follow that executable's licence
-or supply their own appropriately licensed build. See the
-[dependency notes](docs/dependencies.md) and [FFmpeg licensing](https://ffmpeg.org/legal.html).
-
-## Window controls
-
-| Key | Action |
+| Dashboard screenshot | Demo video |
 | --- | --- |
-| Space | Pause / resume |
-| Left / Right | Seek −5 / +5 seconds |
-| Up / Down | Faster / slower: 0.25×, 0.5×, 1×, 2×, 4×, 8× |
-| 1 / 2 / 3 / 4 | Set 0.5× / 1× / 2× / 4× |
-| R | Restart |
-| L | Cycle labels: track ID / smoothed speed / off |
-| C | Toggle nearest-player space control |
-| D | Toggle defensive lines |
-| T | Toggle trails |
-| H | Cycle heatmap off / home / away |
-| S | Toggle team shape |
-| I | Toggle HUD |
-| Left click | Select a track; empty pitch clears selection |
-| Esc | Quit |
+| _Placeholder for a 1080p screenshot with pitch control enabled._ | _Placeholder for a short replay showing player focus and heatmaps._ |
 
-Resize the window to change the render size. Playback clamps at the ends
-and pauses at the last frame. Hollow faded rings show unobserved positions.
+## Explore the replay
 
-## How it fits together
+- **Playback** — Play, pause, restart, seek or switch between 0.5×, 1× and 2× speed. Toggle player numbers to clear the pitch.
+- **Movement trails** — Follow the last three seconds of each player's movement in team colours.
+- **Pitch control** — Compare cyan and coral regions with the current nearest-player space percentages in the sidebar.
+- **Heatmaps** — Choose either team or a single player to see where they spent time over the entire clip.
+- **Player focus** — Click a player to highlight their five-second trail, dim the others and open their speed chart, current speed, maximum speed, average speed and distance covered. Selection persists while seeking. Press **Esc**, click empty space or choose **Exit focus** to return to match statistics.
 
-Importers and the synthetic demo produce a `Clip`: metadata plus a typed
-frames table. See [the tracking contract](docs/tracking-format.md) for the
-versioned JSON/Parquet schema, centre-origin metre coordinates, visibility
-semantics and shot segments. Stats consume the clip. `Renderer` draws one RGB
-image; pygame displays it, and the exporter pipes it to FFmpeg. Replace an
-importer or add a renderer panel without bringing video models into the viewer.
+## Run locally
 
-The HUD's possession share and pass counts are running totals through and
-including the displayed frame, precomputed so seeking works in either
-direction. Possession percentages count only frames with a known owner;
-no ownership data yet is shown as a dash. Same-team ownership changes count
-as passes, ignoring no-owner frames between them. `stats` / `stats.summary()`
-keep reporting whole-clip totals. Heatmaps also cover the whole clip;
-selected-track speed and distance reflect the displayed frame. Team hulls
-and trails use observed samples in usable frames, with trails broken at gaps.
-A zero-frame clip draws a normal empty pitch.
+Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/). Use a modern browser. The project supports Python 3.11 or newer. These commands use Python 3.12 and the committed `uv.lock`. The first setup needs internet access for uncached dependencies and sample data.
 
-## Position statistics
-
-`view` and `render` accept `--control`, `--lines` and `--labels id|speed|off`;
-`--no-labels` is an alias for `--labels off`. The full HUD shows `SPACE (visible now)`
-and `SHAPE (now)` for the current frame. The compact side-by-side HUD adds
-space shares when control is on. `stats` prints whole-clip team means,
-separate shape (`frames_measured`), line (`line_frames`) and space (`space_frames`)
-frame counts, smoothed top speed and sprint counts per track as JSON;
-a single line on stderr says whether attacking directions come from metadata,
-were inferred, or are unknown. Undefined JSON measurements are null.
-
-Space control assigns each visible one-metre cell to its nearest observed
-player. It is nearest-player, not a physical model: acceleration, facing,
-velocity and reaction time are ignored. It needs at least three observed
-players per team. Exact ties stay unassigned; shares use all visible cells,
-so they can sum to less than 100%. Control tints fall back to warm home / cool away when translucent kit colours
-are too similar; HUD swatches identify the pair. Extracted camera footprints limit shading;
-missing camera coverage hides control. Open tracking without a view table
-uses the full pitch only when `source_video` is null. Older extracted folders
-with `source_video` but no `view.parquet` have unknown coverage: control and
-lines stay hidden. Re-extract them to obtain camera footprints.
-
-Team shape is of the players in shot (`n` is shown): width is the y extent,
-length is the x extent, and area is the convex hull area. At least four players
-must remain. When directions are known, the deepest player is excluded only
-inside his own penalty area and at least three metres behind the next player.
-Direction is explicit in `home_attacks`, or inferred from the median team mean-x
-difference (at least three metres, with four observed players per team).
-Each 10-second window with at least 25 valid frames must agree in sign and
-have at least a three-metre median separation. A change of ends or ambiguous
-window leaves direction unknown. Inferred lines carry `*`, and both HUDs say
-"direction inferred". Interleaved teams may leave direction unknown.
-
-Defensive-line height is the deepest remaining player's distance from his own
-goal line. Lines are hidden when the back line may be out of shot: extracted
-views must contain points five metres behind the candidate line at both
-touchlines (0.5 m inside each touchline). On a typical broadcast camera
-defensive lines are often hidden because this full-width rear margin is
-out of shot. This conservative visibility margin is a heuristic, not proof
-every defender is visible.
-Unknown direction also hides lines. Set `extract --home-attacks left|right`
-when known; right means home attacks toward +x. A single direction applies to
-the whole clip; split clips at changes of ends.
-
-Speed labels show whole numbers with a smaller `km/h` unit, pale cyan below
-the sprint threshold and amber at or above it. The HUD identifies the label
-mode as `labels: speed (km/h)`. Speeds come from centred displacement over a 0.6-second
-window, requiring every intervening frame to be present, observed and usable.
-Window edges, gaps and speeds above 12 m/s are blank. Sprints merge above-threshold samples separated only by unknown (NaN)
-speeds; any measured speed below 7 m/s splits a run. At least one second of
-measured above-threshold frames is required; unknown time does not count. Short bursts and sharp
-turns can be reduced by smoothing. Selected-track sprint counts cover the
-whole clip and are labelled accordingly. All new statistics use home/away
-observations only; unknowns, referees, balls and carried positions contribute
-nothing.
-
-## Limits
-
-Measurements cover tracks **while on screen**, not an entire match or a
-named player's total. Carried positions draw faded and add no statistics.
-Missing frames, unusable camera segments and implausible jumps add no speed
-or distance. Empty frames and clips without a ball remain valid; possession
-is unknown when no observed player is near an observed ball. The nearest
-player heuristic and rough ownership-change pass counts are not reliable
-event annotations. A team needs three noncollinear observed players for a hull.
-
-The optional extractor now supports assisted pitch calibration, shot cuts,
-RF-DETR detection, ByteTrack, team colours, ball paths and source annotation.
-Use a continuous main-camera wide shot and check the mapping; no named identity,
-offside or event recognition is implemented.
-
-## Extract your own clip
+### 1. Install the Python tools
 
 ```sh
-uv pip install -e ".[dev,extract]"
-uv run --no-editable --extra extract pitch-replay calibrate YOUR_CLIP.mp4 -o build/calibration.json
-uv run --no-editable --extra extract pitch-replay extract YOUR_CLIP.mp4 -o build/tracking --calibration build/calibration.json
-uv run --no-editable pitch-replay view build/tracking
-uv run --no-editable --extra extract pitch-replay render build/tracking -o build/side.mp4 --side-by-side
+git clone https://github.com/get-akhil/PitchVision.git
+cd PitchVision
+uv sync --locked --python 3.12 --no-editable
 ```
 
-Bring your own footage; its rights are your responsibility. The far touchline
-is negative y, at the top of the rendered pitch; near is positive y. Calibration
-anchors default to every four seconds. [The walkthrough](docs/extract.md)
-explains controls, CPU/GPU selection, caches, optional model adapters and limits.
-Side-by-side export defaults to 3840×1080 and uses numpy composition with the
-same stock FFmpeg/libx264 pipe as pitch-only export. Each pane is 1920×1080;
-source annotations are drawn after resizing and the pitch has a compact HUD.
-Display colours preserve readable contrast; original kit colours stay in metadata.
-Pre-placed calibration points require clicks, nudges or Enter confirmation.
-Geometric validation rejects degenerate/reflected fits and high leave-one-out
-error; four-point fits and one-sided propagation report unknown error.
-Unusable segments distinguish camera-away shots from missing pitch mapping. [Extension examples](docs/extending.md)
-cover detectors, pitch mappers, stats and renderer layers.
+The Python package and command-line tool retain the upstream name `pitch-replay`. No virtual environment activation or JavaScript build is needed.
 
-## Licence and troubleshooting
+### 2. Prepare the sample locally
 
-The project is MIT. Neither the default nor extract install imports a GPL/AGPL
-Python dependency. LGPL pygame-ce is allowed; the GPL FFmpeg executable runs as
-a separate program and has its own redistribution obligations. No model weights
-or footage are bundled. [Dependency licences](docs/dependencies.md) include the
-optional environment. User-installed AGPL adapters are a separate explicit opt-in.
-
-On some macOS setups files in `.venv` are hidden, so Python ignores an editable
-install's `.pth` file and reports `No module named pitch_replay`. Run
-`uv run --no-editable --extra extract ...` (omit `--extra extract` for the viewer).
-Pytest also sets `pythonpath = ["src"]`. `uv run` synchronizes selected extras;
-use `--extra extract` or `--no-sync` after installing extraction dependencies.
-For headless windows set `SDL_VIDEODRIVER=dummy`; interactive calibration still
-needs a normal display.
-
-## Development
-
-Run the tests from the repository root:
+Run both commands from the repository root.
 
 ```sh
-SDL_VIDEODRIVER=dummy uv run --no-editable --extra extract pytest -q
-uv run --no-editable --extra extract pytest -m models -q
-uv run --no-editable pytest -m network -q
+uv run --no-sync pitch-replay import metrica --match-id 1 --start 0 --end 60 -o build/open
+uv run --no-sync python scripts/export_data.py
 ```
 
-The live download test uses a fresh temporary cache and is deselected by default; the renderer budget test
-runs by default (threefold allowance under `CI`). No display is needed for
-tests. Development used kloppy 3.19.1, skia-python 144.1, pygame-ce 2.5.8 and
-imageio-ffmpeg 0.8.1; resolved versions are in `uv.lock`.
+The importer saves `match.json` and `frames.parquet` in `build/open/`. The exporter reads that directory and writes `dashboard/data/match_data.json`. For this sample, expect **1,500 frames**. Repeat this step when changing clips.
 
-Non-editable development runs watch `src/**/*.py` in uv's build cache key, so
-source changes rebuild the local wheel. If an older cached install persists,
-run `uv pip install --refresh-package pitch-replay --reinstall-package pitch-replay ".[dev,extract]"`.
+### 3. Start the dashboard
+
+```sh
+uv run --no-sync python -m http.server 8000 --bind 127.0.0.1 --directory dashboard
+```
+
+Open [localhost:8000](http://127.0.0.1:8000/) and press **Play**. Stop the server with **Ctrl+C**. For later sessions, only the server command is needed while the environment and export remain in place.
+
+If the dashboard cannot load tracking data, check that the export exists and open the HTTP address above. Opening `index.html` directly can block the browser's JSON request.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A["Metrica Sports sample data"] --> B["Kloppy and pitch-replay importer"]
+    B --> C["Local clip in build/open"]
+    C --> D["scripts/export_data.py"]
+    C --> E["pitch-replay possession_share"]
+    E --> D
+    D --> F["Local match_data.json"]
+    F -->|HTTP fetch| G["app.js · playback and rendering"]
+    G --> H["analysis.js · player metrics and density"]
+    G --> I["Canvas pitch and match sidebar"]
+    H --> I
+    H --> J["Player panel and SVG speed chart"]
+```
+
+Python prepares the clip once. During playback the browser reads the exported data into memory and handles interaction locally. The HTTP server only serves files.
+
+| Layer | Technologies and entry points |
+| --- | --- |
+| Tracking and export | Python, Kloppy, pandas, NumPy and PyArrow · [importer](src/pitch_replay/importers.py), [tracking format](docs/tracking-format.md), [export script](scripts/export_data.py) |
+| Interface | HTML and CSS · [index.html](dashboard/index.html), [style.css](dashboard/style.css) |
+| Replay | JavaScript, Canvas 2D and `requestAnimationFrame` · [app.js](dashboard/app.js) |
+| Player analysis | JavaScript, Canvas 2D and SVG · [analysis.js](dashboard/analysis.js) |
+
+## How to read the analytics
+
+| Metric | Calculation and interpretation |
+| --- | --- |
+| Ball possession | Python's [`possession_share()`](src/pitch_replay/stats.py) counts frames where an observed player is nearest to the observed ball within 2.5 m. Unassigned frames are excluded. The percentages cover the full clip. |
+| Nearest-player space control | `updateControl()` assigns roughly one-metre grid cells to the nearest observed player's team. Opposing ties stay neutral. Results are unavailable with fewer than three observed players on either team. |
+| Speed and distance | `prepareAnalysis()` divides straight-line displacement by elapsed time. It skips missing or estimated observations, gaps and speeds above 12 m/s. Average speed is valid distance divided by valid time. Maximum speed and distance also cover the full clip. |
+| Trails | `drawTrails()` reconstructs recent valid segments at the playhead and fades older ones. Seeking rebuilds the trail from historical observations. |
+| Heatmaps | `buildHeat()` counts observed positions in half-metre cells and applies Gaussian smoothing. Blue through red shows low to high density relative to the selected subject's own peak. |
+
+## What PitchVision adds
+
+**Upstream foundation.** [Sujar Henry's pitch-replay](https://github.com/Sujar-Henry/pitch-replay) provides the Python importer, clip format, possession calculation, desktop viewer and renderer. Its existing analytics include movement statistics, trails, heatmaps and nearest-player space control.
+
+**PitchVision contributions.** The [JSON exporter](scripts/export_data.py) connects that pipeline to a browser dashboard. PitchVision implements Canvas replay with interpolated motion, interactive overlay controls, frame-based control caching, player focus, an SVG speed chart and team or individual heatmaps. The browser adapts upstream analytical methods. The dashboard uses supplied tracking coordinates and involves no computer vision model training.
+
+## Known limitations
+
+- The browser loads one exported clip into memory. Live feeds and full-match performance have not been validated.
+- Player numbers are tracking IDs. Proximity estimates cannot establish actual ball ownership or account for acceleration and interception time.
+- Missing intervals can reduce measured distance. Tracking noise can still affect peak speed. Heatmap colours cannot be compared as absolute counts across players.
+- The separate [upstream video extractor](docs/extract.md) has additional coverage limits. With a typical broadcast camera, off-screen players are often hidden. The dashboard example uses supplied tracking data instead.
+
+## Credits, data and licence
+
+- **Software** — Based on [pitch-replay](https://github.com/Sujar-Henry/pitch-replay). Copyright (c) 2026 Sujar Henry. The original [MIT licence and copyright notice](LICENSE) are preserved.
+- **Tracking data** — [Metrica Sports sample data](https://github.com/metrica-sports/sample-data), imported through [Kloppy](https://github.com/PySport/kloppy). Metrica [requests acknowledgement for public use](https://github.com/metrica-sports/sample-data#legal-stuff). An explicit redistribution grant for the coordinates was not verified. Generate the sample locally and keep raw data and exported JSON out of commits and public deployments unless you have permission. The software licence does not grant data rights.
+- **Optional video export** — The upstream exporter runs the GPL FFmpeg executable as a separate program. See [dependency licences](docs/dependencies.md) for redistribution considerations.
